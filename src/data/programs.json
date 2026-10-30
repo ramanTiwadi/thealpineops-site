@@ -416,8 +416,8 @@
       "Stay in beautiful homestays in Spiti and enjoy the local life and cuisine."
     ],
     "location": "Tabo, Spiti",
-    "date": "15 Jan-24 Jan and 25 Jan-3 Feb 2027",
-    "duration": "10 days",
+    "date": "15 Jan-22 Jan",
+    "duration": "8 days",
     "status": "Open",
     "image": "/assets/images/programs/ice3.jpeg",
     "gallery": [
@@ -446,7 +446,7 @@
         {
           "icon": "duration",
           "label": "Duration",
-          "value": "7-8 days"
+          "value": "8 days"
         },
         {
           "icon": "tourType",
@@ -470,7 +470,7 @@
         "items": [
           {
             "label": "Program Fee",
-            "value": "74,999"
+            "value": "60,999"
           }
         ],
         "note": ""
