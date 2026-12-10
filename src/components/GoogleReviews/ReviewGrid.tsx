@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, RefObject } from "react";
 import { useGoogleReviews } from "../../hooks/useGoogleReviews";
 import ReviewCard from "./ReviewCard";
@@ -15,32 +15,39 @@ const getCardsPerView = (width: number) => {
   return 1;
 };
 
-const SkeletonGrid = () => (
-  <div className="googleReviewsGrid" aria-label="Loading Google reviews">
-    {Array.from({ length: 3 }).map((_, index) => (
-      <article className="googleReviewCard googleReviewSkeleton" key={index}>
-        <div className="skeletonHeader">
-          <span className="skeletonAvatar" />
-          <span className="skeletonLines">
-            <span />
-            <span />
-          </span>
-        </div>
-        <span className="skeletonParagraph" />
-        <span className="skeletonParagraph short" />
-      </article>
-    ))}
-  </div>
-);
-
 const ReviewGrid = ({ sectionRef, className = "" }: ReviewGridProps) => {
-  const { data, error, isLoading, retry } = useGoogleReviews();
+  const localSectionRef = useRef<HTMLElement>(null);
+  const reviewsSectionRef = sectionRef ?? localSectionRef;
+  const [shouldLoadReviews, setShouldLoadReviews] = useState(false);
+  const { data, isLoading, retry } = useGoogleReviews(shouldLoadReviews);
   const [activeIndex, setActiveIndex] = useState(0);
   const [cardsPerView, setCardsPerView] = useState(() =>
     typeof window === "undefined" ? 3 : getCardsPerView(window.innerWidth),
   );
   const sectionClassName = `googleReviewsLive ${className}`.trim();
-  const reviews = data?.reviews ?? [];
+  const reviews = data.reviews;
+
+  useEffect(() => {
+    const section = reviewsSectionRef.current;
+    if (!section) return;
+
+    if (typeof IntersectionObserver === "undefined") {
+      const timeoutId = window.setTimeout(() => setShouldLoadReviews(true), 0);
+      return () => window.clearTimeout(timeoutId);
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setShouldLoadReviews(true);
+        observer.disconnect();
+      },
+      { rootMargin: "200px 0px" },
+    );
+
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [reviewsSectionRef]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -60,7 +67,7 @@ const ReviewGrid = ({ sectionRef, className = "" }: ReviewGridProps) => {
   const totalPositions = maxIndex + 1;
 
   return (
-    <section ref={sectionRef} className={sectionClassName}>
+    <section ref={reviewsSectionRef} className={sectionClassName}>
       <div className="googleReviewsHeader">
         <div>
           <p className="googleReviewsKicker">Featured Google Reviews</p>
@@ -74,18 +81,18 @@ const ReviewGrid = ({ sectionRef, className = "" }: ReviewGridProps) => {
         <div className="googleReviewsPanel">
           <div className="googleReviewsSummary">
             <div className="summaryRating">
-              <span>{data?.rating?.toFixed(1) ?? "5.0"}</span>
+              <span>{data.rating?.toFixed(1) ?? "5.0"}</span>
               <StarRating
-                rating={data?.rating ?? 5}
+                rating={data.rating ?? 5}
                 label="Average Google rating"
               />
             </div>
             <p>
-              {data?.userRatingCount
+              {data.userRatingCount
                 ? `From ${data.userRatingCount} Google reviews`
                 : "Recent Google reviews"}
             </p>
-            {data?.googleMapsUrl ? (
+            {data.googleMapsUrl ? (
               <a
                 href={data.googleMapsUrl}
                 target="_blank"
@@ -96,7 +103,7 @@ const ReviewGrid = ({ sectionRef, className = "" }: ReviewGridProps) => {
             ) : null}
           </div>
 
-          {!isLoading && !error && reviews.length > cardsPerView ? (
+          {!isLoading && reviews.length > cardsPerView ? (
             <div className="googleReviewsControls" aria-label="Review controls">
               <button
                 type="button"
@@ -119,59 +126,49 @@ const ReviewGrid = ({ sectionRef, className = "" }: ReviewGridProps) => {
         </div>
       </div>
 
-      {isLoading ? <SkeletonGrid /> : null}
-
-      {!isLoading && error ? (
-        <div className="googleReviewsError" role="status">
-          <p>Google reviews could not be loaded right now.</p>
-          <button type="button" onClick={retry}>
-            Retry
-          </button>
-        </div>
-      ) : null}
-
-      {!isLoading && !error && data ? (
-        <>
-          {data.stale ? (
-            <p className="googleReviewsStale">
-              Showing cached reviews while Google refreshes.
-            </p>
+      {data.stale ? (
+        <p className="googleReviewsStale" role="status">
+          {isLoading ? "Refreshing saved reviews…" : data.warning}
+          {shouldLoadReviews && !isLoading ? (
+            <button type="button" onClick={retry}>
+              Retry
+            </button>
           ) : null}
-          <div
-            className="googleReviewsCarousel"
-            style={
-              {
-                "--cards-per-view": cardsPerView,
-                "--active-index": clampedIndex,
-              } as CSSProperties
-            }
-          >
-            <div className="googleReviewsViewport">
-              <div className="googleReviewsTrack">
-                {reviews.map((review) => (
-                  <div className="googleReviewSlide" key={review.id}>
-                    <ReviewCard review={review} />
-                  </div>
-                ))}
-              </div>
-            </div>
-            {reviews.length > cardsPerView ? (
-              <div className="googleReviewsDots" aria-hidden="true">
-                {Array.from({ length: totalPositions }).map((_, index) => (
-                  <span
-                    key={index}
-                    className={
-                      index === clampedIndex
-                        ? "googleReviewsDot dotActive"
-                        : "googleReviewsDot"
-                    }
-                  />
-                ))}
-              </div>
-            ) : null}
-          </div>
-        </>
+        </p>
       ) : null}
+      <div
+        className="googleReviewsCarousel"
+        style={
+          {
+            "--cards-per-view": cardsPerView,
+            "--active-index": clampedIndex,
+          } as CSSProperties
+        }
+      >
+        <div className="googleReviewsViewport">
+          <div className="googleReviewsTrack">
+            {reviews.map((review) => (
+              <div className="googleReviewSlide" key={review.id}>
+                <ReviewCard review={review} />
+              </div>
+            ))}
+          </div>
+        </div>
+        {reviews.length > cardsPerView ? (
+          <div className="googleReviewsDots" aria-hidden="true">
+            {Array.from({ length: totalPositions }).map((_, index) => (
+              <span
+                key={index}
+                className={
+                  index === clampedIndex
+                    ? "googleReviewsDot dotActive"
+                    : "googleReviewsDot"
+                }
+              />
+            ))}
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 };

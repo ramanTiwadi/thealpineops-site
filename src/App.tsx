@@ -1,24 +1,21 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import baseUrl from "./constants/baseUrl";
 import Home from "./pages/Home/Home";
-import Programs from "./pages/Programs/Programs";
-import ProgramDetail from "./pages/Programs/ProgramDetail";
-import About from "./pages/About/About";
-import Archives from "./pages/Archives/Archives";
-import Contact from "./pages/Contact/Contact";
-import Blogs from "./pages/Blogs/Blogs";
-import BlogDetail from "./pages/Blogs/BlogDetail";
-import MountainPro from "./pages/MountainPro/MountainPro";
 import Header from "./components/Header/Header";
 import Navbar from "./components/Navbar/Navbar";
 import Footer from "./components/Footer/Footer";
-import programs from "./data/programs.json";
-import blogPosts from "./data/blogs.json";
 import type { Program } from "./types/Program";
 import type { BlogPost } from "./types/Blog";
-import { findBlogBySlug } from "./utils/blogs";
-import { findProgramBySlug, getProgramPath } from "./utils/programs";
+
+const Programs = lazy(() => import("./pages/Programs/Programs"));
+const ProgramDetail = lazy(() => import("./pages/Programs/ProgramDetail"));
+const About = lazy(() => import("./pages/About/About"));
+const Archives = lazy(() => import("./pages/Archives/Archives"));
+const Contact = lazy(() => import("./pages/Contact/Contact"));
+const Blogs = lazy(() => import("./pages/Blogs/Blogs"));
+const BlogDetail = lazy(() => import("./pages/Blogs/BlogDetail"));
+const MountainPro = lazy(() => import("./pages/MountainPro/MountainPro"));
 
 const ScrollToTop = () => {
   const { pathname } = useLocation();
@@ -109,80 +106,108 @@ const upsertCanonicalLink = (href: string) => {
   link.href = href;
 };
 
-const getProgramDescription = (program: Program) => {
-  if (typeof program.detail.snapshot === "string") {
-    return program.detail.snapshot;
-  }
-
-  return program.detail.snapshot[0] || program.summary;
-};
-
 const SeoManager = () => {
   const location = useLocation();
-  const programList = programs as Program[];
-  const blogList = blogPosts as BlogPost[];
 
   useEffect(() => {
-    const pathname = location.pathname || "/";
-    const routeSeo = SEO_ROUTES[pathname];
+    let isCurrent = true;
 
-    let title = DEFAULT_TITLE;
-    let description = DEFAULT_DESCRIPTION;
-    let canonicalPath = pathname;
+    const applySeo = (
+      title: string,
+      description: string,
+      canonicalPath: string,
+    ) => {
+      if (!isCurrent) return;
 
-    if (routeSeo) {
-      title = routeSeo.title;
-      description = routeSeo.description;
-      canonicalPath = routeSeo.path;
-    } else if (pathname.startsWith("/programs/")) {
-      const slug = pathname.replace("/programs/", "");
-      const program = findProgramBySlug(programList, slug);
+      const canonicalUrl = new URL(canonicalPath, SITE_URL).toString();
 
-      if (program) {
-        title = `${program.title} | The Alpine Ops`;
-        description = getProgramDescription(program);
-        canonicalPath = getProgramPath(program.slug);
+      document.title = title;
+      upsertMetaTag('meta[name="description"]', {
+        name: "description",
+        content: description,
+      });
+      upsertMetaTag('meta[property="og:title"]', {
+        property: "og:title",
+        content: title,
+      });
+      upsertMetaTag('meta[property="og:description"]', {
+        property: "og:description",
+        content: description,
+      });
+      upsertMetaTag('meta[property="og:url"]', {
+        property: "og:url",
+        content: canonicalUrl,
+      });
+      upsertMetaTag('meta[name="twitter:title"]', {
+        name: "twitter:title",
+        content: title,
+      });
+      upsertMetaTag('meta[name="twitter:description"]', {
+        name: "twitter:description",
+        content: description,
+      });
+      upsertCanonicalLink(canonicalUrl);
+    };
+
+    const updateSeo = async () => {
+      const pathname = location.pathname || "/";
+      const routeSeo = SEO_ROUTES[pathname];
+
+      if (routeSeo) {
+        applySeo(routeSeo.title, routeSeo.description, routeSeo.path);
+        return;
       }
-    } else if (pathname.startsWith("/blogs/")) {
-      const slug = pathname.replace("/blogs/", "");
-      const blog = findBlogBySlug(blogList, slug);
 
-      if (blog) {
-        title = `${blog.title} | The Alpine Ops`;
-        description = blog.excerpt;
-        canonicalPath = `/blogs/${slug}`;
+      if (pathname.startsWith("/programs/")) {
+        const slug = pathname.replace("/programs/", "");
+        const [{ default: programs }, { findProgramBySlug, getProgramPath }] =
+          await Promise.all([
+            import("./data/programs.json"),
+            import("./utils/programs"),
+          ]);
+        const program = findProgramBySlug(programs as Program[], slug);
+
+        if (program) {
+          const snapshot = program.detail.snapshot;
+          const description = typeof snapshot === "string"
+            ? snapshot
+            : snapshot[0] || program.summary;
+          applySeo(
+            `${program.title} | The Alpine Ops`,
+            description,
+            getProgramPath(program.slug),
+          );
+          return;
+        }
+      } else if (pathname.startsWith("/blogs/")) {
+        const slug = pathname.replace("/blogs/", "");
+        const [{ default: blogPosts }, { findBlogBySlug }] = await Promise.all([
+          import("./data/blogs.json"),
+          import("./utils/blogs"),
+        ]);
+        const blog = findBlogBySlug(blogPosts as BlogPost[], slug);
+
+        if (blog) {
+          applySeo(
+            `${blog.title} | The Alpine Ops`,
+            blog.excerpt,
+            `/blogs/${slug}`,
+          );
+          return;
+        }
       }
-    }
 
-    const canonicalUrl = new URL(canonicalPath, SITE_URL).toString();
+      applySeo(DEFAULT_TITLE, DEFAULT_DESCRIPTION, pathname);
+    };
 
-    document.title = title;
-    upsertMetaTag('meta[name="description"]', {
-      name: "description",
-      content: description,
-    });
-    upsertMetaTag('meta[property="og:title"]', {
-      property: "og:title",
-      content: title,
-    });
-    upsertMetaTag('meta[property="og:description"]', {
-      property: "og:description",
-      content: description,
-    });
-    upsertMetaTag('meta[property="og:url"]', {
-      property: "og:url",
-      content: canonicalUrl,
-    });
-    upsertMetaTag('meta[name="twitter:title"]', {
-      name: "twitter:title",
-      content: title,
-    });
-    upsertMetaTag('meta[name="twitter:description"]', {
-      name: "twitter:description",
-      content: description,
-    });
-    upsertCanonicalLink(canonicalUrl);
-  }, [blogList, location.pathname, programList]);
+    void updateSeo().catch(() =>
+      applySeo(DEFAULT_TITLE, DEFAULT_DESCRIPTION, location.pathname || "/"),
+    );
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [location.pathname]);
 
   return null;
 };
@@ -202,17 +227,19 @@ const App = () => {
           onToggleCollapse={() => setCollapsed((prev) => !prev)}
         />
         <div className="pageShell">
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/programs" element={<Programs />} />
-            <Route path="/programs/:slug" element={<ProgramDetail />} />
-            <Route path="/archives" element={<Archives />} />
-            <Route path="/about" element={<About />} />
-            <Route path="/blogs" element={<Blogs />} />
-            <Route path="/blogs/:slug" element={<BlogDetail />} />
-            <Route path="/mountain-pro" element={<MountainPro />} />
-            <Route path="/contact" element={<Contact />} />
-          </Routes>
+          <Suspense fallback={<div role="status">Loading page…</div>}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/programs" element={<Programs />} />
+              <Route path="/programs/:slug" element={<ProgramDetail />} />
+              <Route path="/archives" element={<Archives />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/blogs" element={<Blogs />} />
+              <Route path="/blogs/:slug" element={<BlogDetail />} />
+              <Route path="/mountain-pro" element={<MountainPro />} />
+              <Route path="/contact" element={<Contact />} />
+            </Routes>
+          </Suspense>
           <Footer />
         </div>
       </div>

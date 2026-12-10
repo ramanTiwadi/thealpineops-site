@@ -284,6 +284,21 @@
   margin: 0 0 0.85rem;
   color: #f8d49d;
   font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+
+  button {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: #f8d49d;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+  }
 }
 
 .googleReviewSkeleton {

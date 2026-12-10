@@ -14,6 +14,30 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.google-analytics.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://www.google-analytics.com https://analytics.google.com https://region1.google-analytics.com https://cloudflareinsights.com https://reviews.thealpineops.com; frame-src 'none'; form-action 'self'; upgrade-insecure-requests"
     />
+    <script>
+      (function () {
+        var isGithubPagesHost =
+          window.location.hostname.endsWith(".github.io");
+        var githubPagesRepoPath = "/thealpineops-site";
+        var appBase = isGithubPagesHost ? "/thealpineops-site/" : "/";
+        var isHomePage =
+          window.location.pathname === appBase ||
+          window.location.pathname === appBase + "index.html" ||
+          (isGithubPagesHost &&
+            window.location.pathname === githubPagesRepoPath);
+
+        if (!isHomePage) return;
+
+        var heroPreload = document.createElement("link");
+        heroPreload.rel = "preload";
+        heroPreload.as = "image";
+        heroPreload.type = "image/webp";
+        heroPreload.setAttribute("fetchpriority", "high");
+        heroPreload.href =
+          appBase + "assets/images/hero/fitness-1k9a2441.webp";
+        document.head.appendChild(heroPreload);
+      })();
+    </script>
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <script>
       (function () {

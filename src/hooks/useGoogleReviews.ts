@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import fallbackReviews from "../data/reviews.json";
 
 export type GoogleReview = {
   id: string;
@@ -25,10 +26,31 @@ export type GoogleReviewsResponse = {
 };
 
 type UseGoogleReviewsState = {
-  data: GoogleReviewsResponse | null;
-  error: string | null;
+  data: GoogleReviewsResponse;
   isLoading: boolean;
   retry: () => void;
+};
+
+const FALLBACK_REVIEWS: GoogleReviewsResponse = {
+  placeId: "",
+  placeName: "The Alpine Ops",
+  rating: 5,
+  userRatingCount: null,
+  googleMapsUrl: null,
+  reviews: fallbackReviews.map((review, index) => ({
+    id: `saved-review-${index}`,
+    authorName: review.name,
+    authorUrl: null,
+    profilePhotoUrl: null,
+    rating: review.rating,
+    text: review.review,
+    publishTime: null,
+    relativePublishTime: null,
+  })),
+  fetchedAt: "",
+  expiresAt: "",
+  stale: true,
+  warning: "Showing saved reviews. Live reviews load when you scroll near this section.",
 };
 
 const DEFAULT_REVIEWS_ENDPOINT = "https://reviews.thealpineops.com/reviews";
@@ -36,10 +58,9 @@ const DEFAULT_REVIEWS_ENDPOINT = "https://reviews.thealpineops.com/reviews";
 const getReviewsEndpoint = () =>
   import.meta.env.VITE_GOOGLE_REVIEWS_ENDPOINT || DEFAULT_REVIEWS_ENDPOINT;
 
-export const useGoogleReviews = (): UseGoogleReviewsState => {
-  const [data, setData] = useState<GoogleReviewsResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+export const useGoogleReviews = (enabled: boolean): UseGoogleReviewsState => {
+  const [data, setData] = useState(FALLBACK_REVIEWS);
+  const [isLoading, setIsLoading] = useState(false);
   const [requestVersion, setRequestVersion] = useState(0);
 
   const retry = useCallback(() => {
@@ -47,11 +68,12 @@ export const useGoogleReviews = (): UseGoogleReviewsState => {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
+
     const controller = new AbortController();
 
     const loadReviews = async () => {
       setIsLoading(true);
-      setError(null);
 
       try {
         const response = await fetch(getReviewsEndpoint(), {
@@ -67,14 +89,14 @@ export const useGoogleReviews = (): UseGoogleReviewsState => {
 
         const payload = (await response.json()) as GoogleReviewsResponse;
         setData(payload);
-      } catch (fetchError) {
+      } catch {
         if (controller.signal.aborted) return;
 
-        setError(
-          fetchError instanceof Error
-            ? fetchError.message
-            : "Unable to load Google reviews.",
-        );
+        setData((current) => ({
+          ...current,
+          stale: true,
+          warning: "Live Google reviews are unavailable. Showing saved reviews.",
+        }));
       } finally {
         if (!controller.signal.aborted) {
           setIsLoading(false);
@@ -85,11 +107,10 @@ export const useGoogleReviews = (): UseGoogleReviewsState => {
     loadReviews();
 
     return () => controller.abort();
-  }, [requestVersion]);
+  }, [enabled, requestVersion]);
 
   return {
     data,
-    error,
     isLoading,
     retry
   };
