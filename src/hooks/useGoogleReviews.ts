@@ -50,7 +50,7 @@ const FALLBACK_REVIEWS: GoogleReviewsResponse = {
   fetchedAt: "",
   expiresAt: "",
   stale: true,
-  warning: "Showing saved reviews. Live reviews load when you scroll near this section.",
+  warning: "Showing saved reviews until live reviews load.",
 };
 
 const DEFAULT_REVIEWS_ENDPOINT = "https://reviews.thealpineops.com/reviews";
@@ -95,7 +95,7 @@ export const useGoogleReviews = (enabled: boolean): UseGoogleReviewsState => {
         setData((current) => ({
           ...current,
           stale: true,
-          warning: "Live Google reviews are unavailable. Showing saved reviews.",
+          warning: "Live reviews unavailable. Showing saved reviews.",
         }));
       } finally {
         if (!controller.signal.aborted) {
