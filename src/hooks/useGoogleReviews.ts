@@ -95,7 +95,7 @@ export const useGoogleReviews = (enabled: boolean): UseGoogleReviewsState => {
         setData((current) => ({
           ...current,
           stale: true,
-          warning: "Live reviews unavailable. Showing saved reviews.",
+          warning: "Google reviews are temporarily unavailable. Please check back soon.",
         }));
       } finally {
         if (!controller.signal.aborted) {
